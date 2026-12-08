@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="90" viewBox="0 0 1200 90" role="img" aria-labelledby="t">
-<title id="t">Built in Islamabad. Running in production. labibkamran.com, labibkamran18@gmail.com.</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="70" viewBox="0 0 840 70" role="img" aria-labelledby="t">
+<title id="t">Built in Islamabad. Running in production. labibkamran.com.</title>
 <defs>
-  <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#16191e" opacity="0.08"/></pattern>
+  <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#16191e" opacity="0.08"/></pattern>
   <radialGradient id="glow" cx="50%" cy="50%" r="50%">
     <stop offset="0" stop-color="#f07a3a" stop-opacity="0.12"/>
-    <stop offset="0.55" stop-color="#8f5806" stop-opacity="0.06"/>
+    <stop offset="0.55" stop-color="#8f5806" stop-opacity="0.05"/>
     <stop offset="1" stop-color="#8f5806" stop-opacity="0"/>
   </radialGradient>
 </defs>
-<rect x="1" y="1" width="1198" height="88" rx="22" fill="#f6f4ef" stroke="#e2ded5"/><rect x="1" y="1" width="1198" height="88" rx="22" fill="url(#dots)"/><g transform="translate(45.93 30.75) scale(0.01847)"><path fill="#f07a3a" d="M112 224H240C322 224 368 270 368 352V1100C368 1222 426 1280 545 1280H1215V1536H476C234 1536 112 1418 112 1180ZM1672 176H2034L1237 880L2034 1584H1672L982 974C949 945 936 914 936 880C936 846 949 815 982 786Z"/></g><text x="96" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#16191e" font-weight="600">Built in Islamabad. Running in production.</text><text x="1152" y="54" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#8f5806" text-anchor="end">labibkamran.com · labibkamran18@gmail.com</text>
+<rect x="1" y="1" width="838" height="68" rx="18" fill="#f6f4ef" stroke="#e2ded5"/><rect x="1" y="1" width="838" height="68" rx="18" fill="url(#dots)"/><g transform="translate(30.25 23.25) scale(0.01562)"><path fill="#f07a3a" d="M112 224H240C322 224 368 270 368 352V1100C368 1222 426 1280 545 1280H1215V1536H476C234 1536 112 1418 112 1180ZM1672 176H2034L1237 880L2034 1584H1672L982 974C949 945 936 914 936 880C936 846 949 815 982 786Z"/></g><text x="74" y="43" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" fill="#16191e" font-weight="600">Built in Islamabad. Running in production.</text><text x="808" y="43" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" fill="#8f5806" text-anchor="end">labibkamran.com</text>
 </svg>

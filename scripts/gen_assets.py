@@ -1,13 +1,16 @@
 """
 Generates the SVG panels for github.com/labibkamran (profile README) from the
-same facts as labibkamran.com, in the site's dark palette (name.svg) and
-light palette (name-light.svg), with the LK logo. Usage: python3 scripts/gen_assets.py assets
+same facts as labibkamran.com, in the site's dark palette (name.svg) and light
+palette (name-light.svg), with the LK logo. Panels are drawn at GitHub's
+README width (840px, half cards 412px) so text renders at its real size.
+Usage: python3 scripts/gen_assets.py assets
 """
 import sys
 from html import escape
 from pathlib import Path
 
 OUT = Path(sys.argv[1])
+W, HALF = 840, 412
 
 PALETTES = {
     "": dict(BG="#0f1216", CHIP="#171b21", BORDER="#2a2f37", TEXT="#ece9e3", MUTED="#9aa1ac", SUBTLE="#858b95",
@@ -22,7 +25,7 @@ LOGO = (
     "M112 224H240C322 224 368 270 368 352V1100C368 1222 426 1280 545 1280H1215V1536H476C234 1536 112 1418 112 1180Z"
     "M1672 176H2034L1237 880L2034 1584H1672L982 974C949 945 936 914 936 880C936 846 949 815 982 786Z"
 )
-MONO_W = 0.6  # monospace glyph width per px of font size
+MONO_W, SANS_W = 0.6, 0.52
 
 
 def t(x, y, s, size, fill, font=SANS, weight=None, anchor=None, ls=None):
@@ -32,22 +35,40 @@ def t(x, y, s, size, fill, font=SANS, weight=None, anchor=None, ls=None):
     return f'<text x="{x}" y="{y}" font-family="{font}" font-size="{size}" fill="{fill}"{a}>{escape(s, quote=False)}</text>'
 
 
-def frame(w, h, title, body, glow=None):
+def wrap(text, width, size, factor=SANS_W):
+    per = int(width / (size * factor))
+    lines, cur = [], ""
+    for word in text.split():
+        if len(cur) + len(word) + (1 if cur else 0) > per:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = f"{cur} {word}" if cur else word
+    return lines + ([cur] if cur else [])
+
+
+def frame(w, h, title, body, glow=None, card=True):
     g = ""
     if glow:
         gx, gy, r = glow
         g = f'<circle cx="{gx}" cy="{gy}" r="{r}" fill="url(#glow)"/>'
+    bg = (
+        f'<rect x="1" y="1" width="{w-2}" height="{h-2}" rx="18" fill="{BG}" stroke="{BORDER}"/>'
+        f'<rect x="1" y="1" width="{w-2}" height="{h-2}" rx="18" fill="url(#dots)"/>'
+        if card
+        else ""
+    )
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-labelledby="t">
 <title id="t">{escape(title, quote=False)}</title>
 <defs>
-  <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="{TEXT}" opacity="{DOTS}"/></pattern>
+  <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="{TEXT}" opacity="{DOTS}"/></pattern>
   <radialGradient id="glow" cx="50%" cy="50%" r="50%">
     <stop offset="0" stop-color="{EMBER}" stop-opacity="{GLOW}"/>
-    <stop offset="0.55" stop-color="{ACCENT}" stop-opacity="0.06"/>
+    <stop offset="0.55" stop-color="{ACCENT}" stop-opacity="0.05"/>
     <stop offset="1" stop-color="{ACCENT}" stop-opacity="0"/>
   </radialGradient>
 </defs>
-<rect x="1" y="1" width="{w-2}" height="{h-2}" rx="22" fill="{BG}" stroke="{BORDER}"/><rect x="1" y="1" width="{w-2}" height="{h-2}" rx="22" fill="url(#dots)"/>{g}{body}
+{bg}{g}{body}
 </svg>
 """
 
@@ -57,188 +78,234 @@ def logo(x, y, h):
     return f'<g transform="translate({x - 112 * s:.2f} {y - 176 * s:.2f}) scale({s:.5f})"><path fill="{EMBER}" d="{LOGO}"/></g>'
 
 
-def pill(x, y, label, size=13, stroke=BORDER):
-    w = round(len(label) * size * MONO_W + 28)
-    return (
-        f'<rect x="{x}" y="{y}" width="{w}" height="30" rx="15" fill="{CHIP}" stroke="{stroke}"/>'
-        + t(x + w / 2, y + 20, label, size, TEXT, MONO, anchor="middle")
-    ), w
-
-
-def pills(x, y, labels, max_x=None):
+def pills(x, y, labels, max_x, size=12, h=26):
     out, cx = "", x
     for lab in labels:
-        p, w = pill(cx, y, lab)
-        if max_x and cx + w > max_x:
+        w = round(len(lab) * size * MONO_W + 22)
+        if cx + w > max_x:
             break
-        out += p
-        cx += w + 10
+        out += f'<rect x="{cx}" y="{y}" width="{w}" height="{h}" rx="{h / 2}" fill="{CHIP}" stroke="{BORDER}"/>'
+        out += t(cx + w / 2, y + h / 2 + size * 0.36, lab, size, TEXT, MONO, anchor="middle")
+        cx += w + 8
     return out
 
 
-def lamp(x, y, label, color):
-    return f'<circle cx="{x}" cy="{y - 4.5}" r="4.5" fill="{color}"/>' + t(x + 12, y, label, 13, MUTED, MONO)
+def lamp(x, y, label, color, size=12):
+    return f'<circle cx="{x}" cy="{y - size * 0.36}" r="4" fill="{color}"/>' + t(x + 11, y, label, size, MUTED, MONO)
+
+
+def lamp_right(right, y, label, color, size=12):
+    return lamp(right - len(label) * size * MONO_W - 11, y, label, color, size)
 
 
 def header():
-    body = logo(48, 46, 34)
-    body += t(104, 70, "labib@islamabad:~$ ship --to production", 14, ACCENT, MONO)
-    body += t(46, 158, "Labib Kamran", 64, TEXT, weight=700, ls=-2)
-    body += t(48, 200, "DevOps & Full-Stack Engineer", 26, MUTED, ls=-0.4)
-    body += t(48, 246, "I ship AI systems to production.", 20, TEXT, weight=600)
-    body += t(48, 284, "Software Engineer at NCAI · Go, Kubernetes, Google Cloud", 14, SUBTLE, MONO)
-    body += lamp(52, 322, "Open to remote Go backend and DevOps work", POS)
-    px, py, pw, ph = 772, 60, 380, 270
-    body += f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="16" fill="{CHIP}" stroke="{BORDER}"/>'
-    body += "".join(f'<circle cx="{px + 22 + i * 16}" cy="{py + 22}" r="5" fill="{c}" opacity="0.75"/>' for i, c in enumerate([RED, ACCENT, POS]))
-    body += t(px + pw - 20, py + 27, "deploy.log", 12, SUBTLE, MONO, anchor="end")
-    body += f'<line x1="{px}" y1="{py + 44}" x2="{px + pw}" y2="{py + 44}" stroke="{BORDER}"/>'
-    lines = [("$", "git push origin main", SUBTLE), ("✓", "go build", POS), ("✓", "test", POS), ("✓", "container", POS), ("✓", "kubernetes rollout", POS)]
-    for i, (mark, txt, c) in enumerate(lines):
-        y = py + 82 + i * 32
-        body += t(px + 22, y, mark, 14, c, MONO) + t(px + 46, y, txt, 14, TEXT if i else MUTED, MONO)
-    body += lamp(px + 26, py + ph - 22, "production · running, healthy", POS)
+    body = logo(36, 36, 28)
+    body += t(82, 55, "labib@islamabad:~$ ship --to production", 13, ACCENT, MONO)
+    body += t(34, 122, "Labib Kamran", 50, TEXT, weight=700, ls=-1.6)
+    body += t(36, 156, "DevOps & Full-Stack Engineer", 21, MUTED, ls=-0.3)
+    body += t(36, 194, "I ship AI systems to production.", 17, TEXT, weight=600)
+    body += t(36, 222, "Software Engineer at NCAI · Go · Kubernetes · GCP", 12.5, SUBTLE, MONO)
+    body += lamp(40, 252, "Open to remote Go backend and DevOps work", POS, 12.5)
+    px, py, pw, ph = 532, 42, 272, 214
+    body += f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" fill="{CHIP}" stroke="{BORDER}"/>'
+    body += "".join(
+        f'<circle cx="{px + 18 + i * 14}" cy="{py + 18}" r="4.5" fill="{c}" opacity="0.8"/>' for i, c in enumerate([RED, ACCENT, POS])
+    )
+    body += t(px + pw - 16, py + 22, "deploy.log", 11.5, SUBTLE, MONO, anchor="end")
+    body += f'<line x1="{px}" y1="{py + 36}" x2="{px + pw}" y2="{py + 36}" stroke="{BORDER}"/>'
+    rows = [("$", "git push origin main", SUBTLE), ("✓", "go build", POS), ("✓", "test", POS), ("✓", "container", POS), ("✓", "kubernetes rollout", POS)]
+    for i, (mark, txt, c) in enumerate(rows):
+        y = py + 64 + i * 25
+        body += t(px + 18, y, mark, 13, c, MONO) + t(px + 38, y, txt, 13, TEXT if i else MUTED, MONO)
+    body += lamp(px + 22, py + ph - 18, "production · healthy", POS)
     title = (
         "Labib Kamran. DevOps and Full-Stack Engineer. I ship AI systems to production. Software Engineer at NCAI, "
         "working in Go, Kubernetes and Google Cloud. Open to remote Go backend and DevOps work."
     )
-    return frame(1200, 360, title, body, glow=(980, 120, 380))
+    return frame(W, 296, title, body, glow=(700, 90, 300))
 
 
 def proof():
     stats = [
-        ("83%", "fewer MCP tool tokens", "Code Mode MCP server"),
+        ("83%", "fewer MCP tool tokens", "Code Mode MCP"),
         ("50%", "lower cloud costs", "PlutoSec, Toronto"),
-        ("100%", "Job Success Score", "Upwork, 5-star feedback"),
-        ("24K+", "launch post impressions", "Tadabbur on LinkedIn"),
+        ("100%", "Job Success Score", "Upwork"),
+        ("24K+", "launch impressions", "Tadabbur, LinkedIn"),
     ]
-    body, cw = "", 1104 / 4
+    body, cw = "", (W - 64) / 4
     for i, (big, line, src) in enumerate(stats):
-        x = 48 + i * cw
+        x = 32 + i * cw
         if i:
-            body += f'<line x1="{x - 18}" y1="40" x2="{x - 18}" y2="140" stroke="{BORDER}"/>'
-        body += t(x, 92, big, 48, EMBER if i == 0 else TEXT, weight=700, ls=-1.5)
-        body += t(x, 120, line, 16, MUTED)
-        body += t(x, 144, src, 12.5, SUBTLE, MONO)
+            body += f'<line x1="{x - 14}" y1="30" x2="{x - 14}" y2="116" stroke="{BORDER}"/>'
+        body += t(x, 74, big, 38, EMBER if i == 0 else TEXT, weight=700, ls=-1.2)
+        body += t(x, 98, line, 14, MUTED)
+        body += t(x, 118, src, 11.5, SUBTLE, MONO)
     title = (
         "83% fewer MCP tool tokens with the Code Mode MCP server. 50% lower cloud costs at PlutoSec, Toronto. "
-        "100% Job Success Score on Upwork with 5-star feedback. 24,000+ impressions on the Tadabbur launch post on LinkedIn."
+        "100% Job Success Score on Upwork. 24,000+ impressions on the Tadabbur launch post on LinkedIn."
     )
-    return frame(1200, 180, title, body)
+    return frame(W, 146, title, body)
 
 
-def section_title(kicker, title, sub=None):
-    body = t(48, 40, kicker, 14, ACCENT, MONO) + t(46, 84, title, 34, TEXT, weight=700, ls=-1)
-    if sub:
-        body += t(1152, 84, sub, 14, SUBTLE, MONO, anchor="end")
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="110" viewBox="0 0 1200 110" role="img" aria-labelledby="t">
-<title id="t">{escape(f"{title}. {sub or ''}".strip(), quote=False)}</title>
-{body}<line x1="48" y1="104" x2="1152" y2="104" stroke="{BORDER}"/>
-</svg>
-"""
+def section_title(kicker, title, sub):
+    body = t(4, 26, kicker, 12.5, ACCENT, MONO) + t(2, 62, title, 28, TEXT, weight=700, ls=-0.8)
+    body += t(W - 4, 62, sub, 12, SUBTLE, MONO, anchor="end")
+    body += f'<line x1="4" y1="80" x2="{W - 4}" y2="80" stroke="{BORDER}"/>'
+    return frame(W, 86, f"{title}. {sub}", body, card=False)
 
 
-def project(kicker, name, desc, proof_line, stack, steps, caption, alt, status=None):
-    body = t(48, 62, kicker, 13, ACCENT, MONO)
+def featured():
+    body = t(32, 46, "featured · sovereign ai · ncai", 12, ACCENT, MONO)
+    body += lamp_right(W - 32, 46, "in production", POS)
+    body += t(30, 90, "NAB Eye", 36, TEXT, weight=700, ls=-1)
+    for i, line in enumerate(wrap("The AI investigation system Pakistan's National Accountability Bureau uses, running on local GPUs inside its own network.", 430, 15)):
+        body += t(32, 122 + i * 22, line, 15, MUTED)
+    body += t(32, 190, "Formally inaugurated by Chairman NAB · covered by Dawn", 12, SUBTLE, MONO)
+    body += pills(32, 208, ["LLMs on local GPUs", "Async AI services", "Role-based access"], 500)
+    bx, by, bw, bh = 520, 78, 288, 150
+    body += f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="12" fill="none" stroke="{ACCENT}" stroke-dasharray="5 4" opacity="0.7"/>'
+    body += t(bx + 14, by + 22, "NAB private network", 11.5, ACCENT, MONO)
+    for i, s in enumerate(["Officer", "Platform", "AI service"]):
+        x = bx + 14 + i * 92
+        stroke = EMBER if i == 2 else BORDER
+        body += f'<rect x="{x}" y="{by + 46}" width="80" height="34" rx="9" fill="{CHIP}" stroke="{stroke}"/>'
+        body += t(x + 40, by + 67, s, 11.5, TEXT, MONO, anchor="middle")
+        if i < 2:
+            body += f'<line x1="{x + 80}" y1="{by + 63}" x2="{x + 92}" y2="{by + 63}" stroke="{ACCENT}"/>'
+    body += t(bx + bw / 2, by + 112, "Local GPUs · no outside AI service", 12, SUBTLE, anchor="middle")
+    body += t(bx + bw / 2, by + 132, "Case data never leaves the network", 12, MUTED, anchor="middle")
+    alt = (
+        "NAB Eye, the AI investigation system Pakistan's National Accountability Bureau uses, built at NCAI. It runs on local GPUs "
+        "inside the bureau's network, so case data never goes to an outside AI service. Formally inaugurated by Chairman NAB and "
+        "covered by Dawn. In production."
+    )
+    return frame(W, 258, alt, body, glow=(660, 150, 230))
+
+
+def card(kicker, name, desc, proof_line, stack, link_label, alt, status=None):
+    body = t(22, 34, kicker, 11.5, ACCENT, MONO)
     if status:
-        label, color = status[0], globals()[status[1]]
-        body += lamp(1152 - len(label) * 13 * MONO_W - 12, 62, label, color)
-    body += t(46, 112, name, 40, TEXT, weight=700, ls=-1.2)
-    for i, line in enumerate(desc):
-        body += t(48, 150 + i * 24, line, 17, MUTED)
-    body += t(48, 210, proof_line, 13, SUBTLE, MONO)
-    body += pills(48, 238, stack, max_x=1150)
-    n = len(steps)
-    bw = 128 if n == 3 else 100
-    gap = 26 if n == 3 else 20
-    total = n * bw + (n - 1) * gap
-    x0 = 918 - total / 2
-    for i, s in enumerate(steps):
-        x = x0 + i * (bw + gap)
-        stroke = EMBER if i == n - 1 else BORDER
-        body += f'<rect x="{x:.0f}" y="122" width="{bw}" height="40" rx="10" fill="{CHIP}" stroke="{stroke}"/>'
-        body += t(round(x + bw / 2, 1), 147, s, 13, TEXT, MONO, anchor="middle")
-        if i < n - 1:
-            body += f'<line x1="{x + bw:.0f}" y1="142" x2="{x + bw + gap:.0f}" y2="142" stroke="{ACCENT}" opacity="0.7"/>'
-    body += t(918, 206, caption, 13, SUBTLE, anchor="middle")
-    return frame(1200, 300, alt, body, glow=(930, 150, 260))
+        body += lamp_right(HALF - 22, 34, status[0], globals()[status[1]], 11.5)
+    body += t(20, 70, name, 25, TEXT, weight=700, ls=-0.6)
+    for i, line in enumerate(wrap(desc, HALF - 44, 13.5)[:3]):
+        body += t(22, 98 + i * 19, line, 13.5, MUTED)
+    for i, line in enumerate(wrap(proof_line, HALF - 44, 11.5, MONO_W)[:2]):
+        body += t(22, 166 + i * 16, line, 11.5, SUBTLE, MONO)
+    body += pills(22, 196, stack, HALF - 22, size=11, h=24)
+    body += f'<line x1="22" y1="236" x2="{HALF - 22}" y2="236" stroke="{BORDER}"/>'
+    body += t(HALF - 22, 258, f"{link_label} ↗", 11.5, ACCENT, MONO, anchor="end")
+    return frame(HALF, 276, alt, body, glow=(HALF - 40, 40, 170))
 
 
-PROJECTS = {
-    "project-nab-eye": dict(
-        kicker="sovereign ai · govtech · ncai",
-        name="NAB Eye",
-        desc=["The AI investigation system Pakistan's National Accountability", "Bureau uses, running on local GPUs inside its own network."],
-        proof_line="Formally inaugurated by Chairman NAB · covered by Dawn",
-        stack=["LLMs on local GPUs", "Async AI services", "Role-based access", "Release pipeline"],
-        steps=["Officer", "Platform", "AI service"],
-        caption="Case data never leaves the bureau's network",
-        status=("in production", "POS"),
-        alt="NAB Eye, the AI investigation system Pakistan's National Accountability Bureau uses, built at NCAI. It runs on local GPUs inside the bureau's network, so case data never goes to an outside AI service. Formally inaugurated by Chairman NAB and covered by Dawn. In production.",
-    ),
-    "project-code-mode": dict(
+CARDS = {
+    "card-code-mode": dict(
         kicker="ai infrastructure · mcp",
-        name="Code Mode MCP server",
-        desc=["A remote MCP server for a 121-operation admin API. Code Mode", "replaced 121 tool definitions with two: search and execute."],
-        proof_line="7,775 → 1,322 tool tokens per request (83% fewer)",
-        stack=["MCP", "Code Mode", "QuickJS + WebAssembly", "Google Cloud Run", "OAuth 2.1"],
-        steps=["121 tools", "Code Mode", "2 tools"],
-        caption="The sandbox runs on Google Cloud Run, not Workers",
-        alt="Code Mode MCP server: a remote MCP server for a 121-operation admin API. Code Mode replaced 121 tool definitions with two, search and execute, cutting each request from 7,775 tool tokens to 1,322, 83% fewer. The sandbox runs in QuickJS and WebAssembly on Google Cloud Run.",
+        name="Code Mode MCP",
+        desc="A remote MCP server for a 121-operation admin API. Code Mode replaced 121 tool definitions with two: search and execute.",
+        proof_line="7,775 → 1,322 tool tokens per request, 83% fewer",
+        stack=["MCP", "QuickJS + Wasm", "Cloud Run", "OAuth 2.1"],
+        link_label="read the write-up",
+        alt="Code Mode MCP server: a remote MCP server for a 121-operation admin API. Code Mode replaced 121 tool definitions with two, search and execute, cutting each request from 7,775 tool tokens to 1,322, 83% fewer. Sandbox in QuickJS and WebAssembly on Google Cloud Run.",
     ),
-    "project-mcpwarden": dict(
+    "card-mcpwarden": dict(
         kicker="devsecops · go",
         name="mcpwarden",
-        desc=["An offline security scanner for MCP servers, written in Go.", "It will check auth conformance and flag risky STDIO configs."],
-        proof_line="Foundation merged · scanning engine is next",
+        desc="An offline security scanner for MCP servers, written in Go. It will check auth conformance and flag risky STDIO configs.",
+        proof_line="SARIF output that can fail a CI build · foundation merged",
         stack=["Go", "SARIF", "CI gating"],
-        steps=["MCP server", "Scan", "SARIF"],
-        caption="Fail the CI build before a risky server ships",
-        status=("building in public", "ACCENT"),
-        alt="mcpwarden, an offline security scanner for MCP servers written in Go and built in public. It will check auth conformance and flag risky STDIO configs, with SARIF output that can fail a CI build. The foundation is merged and the scanning engine is next.",
+        link_label="view repo",
+        status=("building", "ACCENT"),
+        alt="mcpwarden, an offline security scanner for MCP servers written in Go and built in public. It will check auth conformance and flag risky STDIO configs, with SARIF output that can fail a CI build.",
     ),
-    "project-arenaos": dict(
+    "card-arenaos": dict(
         kicker="backend · real-time",
         name="ArenaOS",
-        desc=["A self-hosted platform for sports leagues: fixtures,", "event-sourced scoring, live streaming and a store."],
-        proof_line="Last unit, 20 buyers: 1 order, 19 rejected · p95 89 ms",
-        stack=["Node.js + TypeScript", "PostgreSQL", "Redis streams", "MediaMTX", "Flutter"],
-        steps=["Fixtures", "Live score", "Stream"],
-        caption="500 viewers under k6 with 0% errors",
-        alt="ArenaOS, a self-hosted platform for sports leagues with fixtures, event-sourced scoring, live streaming, QR access for fans and a store that never oversells: 20 concurrent buyers for the last unit produced exactly 1 order. 500 viewers under k6 with 0% errors and a p95 of 89 ms. Built with Node.js, TypeScript, PostgreSQL, Redis streams, MediaMTX and Flutter.",
+        desc="A self-hosted platform for sports leagues: fixtures, event-sourced scoring, live streaming and a store that never oversells.",
+        proof_line="20 buyers, last unit: 1 order · 500 viewers, 0% errors",
+        stack=["Node.js + TS", "PostgreSQL", "Redis", "MediaMTX"],
+        link_label="view repo",
+        alt="ArenaOS, a self-hosted platform for sports leagues: fixtures, event-sourced scoring, live streaming and a store that never oversells. 20 concurrent buyers for the last unit produced exactly 1 order; 500 viewers under k6 with 0% errors.",
     ),
-    "project-tadabbur": dict(
+    "card-tadabbur": dict(
         kicker="mobile · open source",
         name="Tadabbur",
-        desc=["A Qur'an chat and reading app. Ask a question in plain", "language and get pointed to the verses themselves."],
+        desc="A Qur'an chat and reading app. Ask in plain language and get pointed to the verses themselves. Works offline.",
         proof_line="Launch post: 24,058 impressions on LinkedIn",
-        stack=["Expo + React Native", "TypeScript", "Next.js BFF", "Supabase"],
-        steps=["Ask", "Find verses", "Read"],
-        caption="Everything except Ask works offline",
-        alt="Tadabbur, an open-source Qur'an chat and reading app: ask a question in plain language and get pointed to the verses themselves. Everything except Ask works offline. The launch post reached 24,058 impressions on LinkedIn. Built with Expo, React Native, TypeScript, a Next.js backend-for-frontend and Supabase.",
+        stack=["Expo + RN", "TypeScript", "Next.js", "Supabase"],
+        link_label="view repo",
+        alt="Tadabbur, an open-source Qur'an chat and reading app: ask in plain language and get pointed to the verses themselves. Works offline except Ask. The launch post reached 24,058 impressions on LinkedIn.",
     ),
-    "project-cashpilot": dict(
+    "card-cashpilot": dict(
         kicker="mobile · fintech",
         name="CashPilot",
-        desc=["Personal expenses, group bill-splitting and ledger export", "for Android, built and shipped to Google Play end to end."],
-        proof_line="Live on Google Play",
-        stack=["Android", "Shared real-time ledger", "Google Play release"],
-        steps=["Expenses", "Split", "Ledger"],
-        caption="Everyone in the group sees the same balance",
-        status=("live on google play", "POS"),
+        desc="Personal expenses, group bill-splitting and ledger export for Android, built and shipped to Google Play end to end.",
+        proof_line="Shipped by one engineer, first screen to release",
+        stack=["Android", "Real-time ledger", "Google Play"],
+        link_label="get it on google play",
+        status=("live", "POS"),
         alt="CashPilot, an Android app for personal expenses, group bill-splitting and ledger export, built and shipped to Google Play end to end. Live on Google Play.",
     ),
-    "project-epistemy": dict(
+    "card-epistemy": dict(
         kicker="ai · edtech",
         name="Epistemy",
-        desc=["An intelligent tutoring platform that turns recorded sessions", "into topics, quizzes, progress reports and summaries."],
-        proof_line="Tutor and student dashboards, PDF export",
+        desc="An intelligent tutoring platform that turns recorded sessions into topics, quizzes, progress reports and summaries.",
+        proof_line="Tutor and student dashboards · PDF export",
         stack=["LangChain", "Groq LLM", "AI pipeline"],
-        steps=["Transcript", "Topics", "Quiz", "Report"],
-        caption="One session in, a full learning pack out",
-        alt="Epistemy, an intelligent tutoring platform that turns recorded tutoring sessions into topics, quizzes, progress reports and summaries, with tutor and student dashboards and PDF export. Built with LangChain and Groq.",
+        link_label="view repo",
+        alt="Epistemy, an intelligent tutoring platform that turns recorded tutoring sessions into topics, quizzes, progress reports and summaries, with tutor and student dashboards and PDF export.",
     ),
 }
+
+POSTS = {
+    "post-code-mode": dict(
+        tag="ai infrastructure",
+        title="Code Mode MCP on Cloud Run: 83% Fewer Tool Tokens",
+        desc="I cut MCP tool-definition tokens 83% on a 121-operation API with Code Mode, and ran the sandbox on Google Cloud Run instead of Cloudflare Workers.",
+    ),
+    "post-agent-skills": dict(
+        tag="ai security",
+        title="Convex Agent Skills: What a curl | bash Grep Misses",
+        desc="I tested curl | bash checks on Convex's agent skills before and after the fix. A common grep missed a reported line; none see a split download-then-run.",
+    ),
+}
+
+
+def post(tag, title, desc):
+    body = t(22, 34, tag, 11.5, ACCENT, MONO)
+    for i, line in enumerate(wrap(title, HALF - 44, 18, 0.56)[:2]):
+        body += t(20, 66 + i * 24, line, 18, TEXT, weight=700, ls=-0.3)
+    for i, line in enumerate(wrap(desc, HALF - 44, 13, SANS_W)[:3]):
+        body += t(22, 128 + i * 18, line, 13, MUTED)
+    body += f'<line x1="22" y1="190" x2="{HALF - 22}" y2="190" stroke="{BORDER}"/>'
+    body += t(22, 212, "labibkamran.com/blog", 11.5, SUBTLE, MONO)
+    body += t(HALF - 22, 212, "read ↗", 11.5, ACCENT, MONO, anchor="end")
+    return frame(HALF, 230, f"{title}. {desc}", body)
+
+
+def websites():
+    body = t(32, 44, "websites for businesses", 12, ACCENT, MONO)
+    body += t(30, 82, "I also build websites for small businesses", 24, TEXT, weight=700, ls=-0.6)
+    body += t(32, 110, "Booking sites, online stores and lead pages, with fixed quotes.", 14, MUTED)
+    clients = [("Fix Cheetah", "Canada"), ("Fix Cheetah Parts", "Canada"), ("Bridgewater", "Dubai"), ("PlutoSec", "Canada · US"), ("The Cyber Security", "Toronto")]
+    x, y = 32, 132
+    for name, where in clients:
+        label = f"{name} · {where}"
+        w = round(len(label) * 11.5 * MONO_W + 22)
+        if x + w > W - 32:
+            x, y = 32, y + 34
+        body += f'<rect x="{x}" y="{y}" width="{w}" height="26" rx="13" fill="{CHIP}" stroke="{BORDER}"/>'
+        body += t(x + w / 2, y + 17.2, label, 11.5, TEXT, MONO, anchor="middle")
+        x += w + 8
+    body += f'<line x1="32" y1="{y + 44}" x2="{W - 32}" y2="{y + 44}" stroke="{BORDER}"/>'
+    body += t(32, y + 68, "Services, pricing and a quote", 13, SUBTLE)
+    body += t(W - 32, y + 68, "labibkamran.com/websites ↗", 12.5, ACCENT, MONO, anchor="end")
+    alt = (
+        "Websites for businesses: booking sites, online stores and lead pages with fixed quotes. Clients include Fix Cheetah and "
+        "Fix Cheetah Parts (Canada), Bridgewater (Dubai), PlutoSec (Canada and US) and The Cyber Security (Toronto). "
+        "Services, pricing and a quote at labibkamran.com/websites."
+    )
+    return frame(W, y + 90, alt, body, glow=(760, 40, 220))
+
 
 TOOLKIT = [
     ("infrastructure", ["Kubernetes", "Docker", "Google Cloud", "AWS", "Cloudflare", "CI/CD"]),
@@ -250,19 +317,20 @@ TOOLKIT = [
 
 
 def toolkit():
-    body, y = "", 54
-    for area, items in TOOLKIT:
-        body += t(48, y + 20, area, 14, ACCENT, MONO)
-        body += pills(260, y, items)
-        y += 56
-        body += f'<line x1="48" y1="{y - 13}" x2="1152" y2="{y - 13}" stroke="{BORDER}" opacity="0.7"/>' if area != TOOLKIT[-1][0] else ""
+    body, y = "", 26
+    for i, (area, items) in enumerate(TOOLKIT):
+        body += t(32, y + 18, area, 12.5, ACCENT, MONO)
+        body += pills(196, y, items, W - 24, size=12, h=26)
+        y += 46
+        if i < len(TOOLKIT) - 1:
+            body += f'<line x1="32" y1="{y - 10}" x2="{W - 32}" y2="{y - 10}" stroke="{BORDER}" opacity="0.7"/>'
     title = "Toolkit. " + ". ".join(f"{a.capitalize()}: {', '.join(i)}" for a, i in TOOLKIT) + "."
-    return frame(1200, y + 16, title, body)
+    return frame(W, y + 10, title, body)
 
 
 EXPERIENCE = [
     ("NCAI, Pakistan", "Software Engineer", "Feb 2026 – now", True),
-    ("PlutoSec, Toronto (remote)", "Senior Software Engineer, part-time", "Oct 2025 – now", True),
+    ("PlutoSec, Toronto", "Senior Software Engineer, part-time", "Oct 2025 – now", True),
     ("Upwork", "Freelance Full-Stack & Cloud Engineer", "Jul 2025 – now", True),
     ("Codexon Solutions", "Full-Stack & DevOps Engineer", "Feb – Nov 2025", False),
     ("Veron Solutions", "Full-Stack Engineer", "Jul 2024 – Jun 2025", False),
@@ -272,41 +340,45 @@ EXPERIENCE = [
 
 
 def experience():
-    step, top = 60, 62
+    step, top = 50, 44
     bottom = top + step * (len(EXPERIENCE) - 1)
-    body = f'<line x1="64" y1="{top}" x2="64" y2="{bottom}" stroke="{BORDER}" stroke-width="2"/>'
+    body = f'<line x1="44" y1="{top}" x2="44" y2="{bottom}" stroke="{BORDER}" stroke-width="2"/>'
     for i, (org, role, period, now) in enumerate(EXPERIENCE):
         y = top + i * step
-        ring = POS if now else SUBTLE
-        body += f'<circle cx="64" cy="{y}" r="7" fill="{BG}" stroke="{ring}" stroke-width="2"/>'
+        body += f'<circle cx="44" cy="{y}" r="6" fill="{BG}" stroke="{POS if now else SUBTLE}" stroke-width="2"/>'
         if now:
-            body += f'<circle cx="64" cy="{y}" r="3" fill="{POS}"/>'
-        body += t(96, y + 6, org, 19, TEXT, weight=600)
-        body += t(450, y + 6, role, 16, MUTED)
-        body += t(1152, y + 6, period, 13.5, ACCENT if now else SUBTLE, MONO, anchor="end")
+            body += f'<circle cx="44" cy="{y}" r="2.5" fill="{POS}"/>'
+        body += t(68, y - 2, org, 15.5, TEXT, weight=600)
+        body += t(68, y + 17, role, 13, MUTED)
+        body += t(W - 32, y + 4, period, 12, ACCENT if now else SUBTLE, MONO, anchor="end")
     title = "Experience: " + "; ".join(f"{o}, {r}, {p}" for o, r, p, _ in EXPERIENCE) + "."
-    return frame(1200, bottom + 62, title, body)
+    return frame(W, bottom + 48, title, body)
 
 
 def footer():
-    body = logo(48, 34, 26) + t(96, 54, "Built in Islamabad. Running in production.", 18, TEXT, weight=600)
-    body += t(1152, 54, "labibkamran.com · labibkamran18@gmail.com", 14, ACCENT, MONO, anchor="end")
-    return frame(1200, 90, "Built in Islamabad. Running in production. labibkamran.com, labibkamran18@gmail.com.", body)
+    body = logo(32, 26, 22) + t(74, 43, "Built in Islamabad. Running in production.", 15, TEXT, weight=600)
+    body += t(W - 32, 43, "labibkamran.com", 12.5, ACCENT, MONO, anchor="end")
+    return frame(W, 70, "Built in Islamabad. Running in production. labibkamran.com.", body)
 
 
 def build():
     files = {
-    "header.svg": header(),
-    "proof.svg": proof(),
-    "title-work.svg": section_title("// selected work", "Systems I've built", "what each one solved and the number it moved"),
-    "title-toolkit.svg": section_title("// toolkit", "Tools I reach for", "Go on the backend · Kubernetes on Google Cloud"),
-    "title-experience.svg": section_title("// experience", "Where I've worked", "since 2024: government AI, startups, freelance"),
-    "toolkit.svg": toolkit(),
-    "experience.svg": experience(),
-    "footer.svg": footer(),
+        "header.svg": header(),
+        "proof.svg": proof(),
+        "title-work.svg": section_title("// selected work", "Systems I've built", "what each one solved, the number it moved"),
+        "title-writing.svg": section_title("// writing", "Notes from production", "labibkamran.com/blog"),
+        "title-toolkit.svg": section_title("// toolkit", "Tools I reach for", "Go on the backend · Kubernetes on GCP"),
+        "title-experience.svg": section_title("// experience", "Where I've worked", "since 2024"),
+        "featured-nab-eye.svg": featured(),
+        "websites.svg": websites(),
+        "toolkit.svg": toolkit(),
+        "experience.svg": experience(),
+        "footer.svg": footer(),
     }
-    for key, spec in PROJECTS.items():
-        files[f"{key}.svg"] = project(**spec)
+    for key, spec in CARDS.items():
+        files[f"{key}.svg"] = card(**spec)
+    for key, spec in POSTS.items():
+        files[f"{key}.svg"] = post(**spec)
     return files
 
 

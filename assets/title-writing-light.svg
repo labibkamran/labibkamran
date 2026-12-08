@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="86" viewBox="0 0 840 86" role="img" aria-labelledby="t">
+<title id="t">Notes from production. labibkamran.com/blog</title>
+<defs>
+  <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#16191e" opacity="0.08"/></pattern>
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#f07a3a" stop-opacity="0.12"/>
+    <stop offset="0.55" stop-color="#8f5806" stop-opacity="0.05"/>
+    <stop offset="1" stop-color="#8f5806" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<text x="4" y="26" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" fill="#8f5806">// writing</text><text x="2" y="62" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="28" fill="#16191e" font-weight="700" letter-spacing="-0.8">Notes from production</text><text x="836" y="62" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#646a75" text-anchor="end">labibkamran.com/blog</text><line x1="4" y1="80" x2="836" y2="80" stroke="#e2ded5"/>
+</svg>
